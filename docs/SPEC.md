@@ -54,4 +54,6 @@
 
 本服务使用 `带 Dirichlet 平滑的词项似然比` 文本检索和 `exact` 辅助路径。每路先确定名次，再加总 `1 / (28 + rank)`。无权限和已停用记录不进入倒排集合。授权变动以当前时间和请求时间中较晚的时间核验，特征观测仍读取请求时点。每个返回结果附业务判定理由、来源和对象修订号。`metrics.considered` 等于 `eligible + withheld`，`rendered` 受结果数量上限约束。
 
+高度裁决以查询时刻前最近一次携带 `height_mm` 的 `reading` 事件（复测读数）为准：读数偏差不超过 `height_slack` 即确认上机并按读数偏差排位，目录高度超差也可凭有效读数重新进入回执；读数超差则扣留。晚于查询时刻的读数不参与裁决。确认上机的行在 `details` 中记录 `measured_height_mm`、`reading_observed_at` 与 `reading_schema` 作为可复现的测量依据，目录高度仍见 `published_height_mm`。
+
 `status=insufficient_evidence` 表示没有可返回的业务结果。常见请求错误包括 `OBJECT_REQUIRED`、`REQUEST_ID_CONFLICT`、`EDITION_ADVANCED`。写请求和读取发布状态要求配置的操作员令牌，匿名查询只能使用读者权限，不能承接其他查询的会话上下文。

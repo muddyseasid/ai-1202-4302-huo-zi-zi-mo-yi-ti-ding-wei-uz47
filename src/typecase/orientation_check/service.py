@@ -29,7 +29,7 @@ def decide(retrieval, live, frame, intent):
     for entry in evaluated:
         if entry.hit.edition != retrieval.edition or not isfinite(entry.value):
             raise RuntimeError('decision issued with inconsistent search evidence')
-    allowed = tuple(replace(entry,details={**entry.details,**engraved_head(entry.hit,requirements,frame)})
+    allowed = tuple(replace(entry,details={**entry.details,**engraved_head(entry,requirements,frame)})
                     for entry in evaluated if entry.eligible)
     withheld = tuple(entry for entry in evaluated if not entry.eligible)
     return ServiceResult(retrieval.edition, live.sequence, allowed, withheld, drawer_disposition(requirements,allowed,withheld))

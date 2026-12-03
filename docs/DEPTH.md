@@ -28,5 +28,6 @@
 | TRAP-50 | 两条召回路径分数级差过大 | 采用秩融合，缩放后排序一致 | `src/typecase/drawer_locator/postings.py` | `tests/test_recall.py::TestRecall::test_rank_fusion_is_invariant_under_channel_scaling` |
 | TRAP-53 | 同批次其余请求有不同长度 | 按请求独立构造和裁决候选 | `src/typecase/loan_ticket/service.py` | `tests/test_receipt.py::TestReceipt::test_mixed_batch_matches_single_request` |
 | TRAP-54 | 词典更新时旧检索条目被复用 | 联动更新各阶段版本与输入指纹 | `src/typecase/face_impressions/service.py` | `tests/test_receipt.py::TestReceipt::test_revision_invalidates_every_stage_and_returns_from_new_process` |
+| TRAP-58 | 复测读数与目录高度互相矛盾 | 以查询时刻前最近一次读数裁决高度并据其排位，回执记录测量依据 | `src/typecase/orientation_check/check_rules.py` | `tests/test_policy.py::TestRemeasurement::test_conflicting_readings_latest_gauge_signs` |
 
 变动的完整示例在 `sample_data/matrix-register.json`。依次执行登记、发布、正常查询、线上事件、退化查询、增量发布及回滚，由 `demo` 在独立台账重放。

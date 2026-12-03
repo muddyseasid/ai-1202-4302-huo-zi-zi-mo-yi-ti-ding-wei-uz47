@@ -1,4 +1,5 @@
 from decimal import Decimal
+from math import isfinite
 import unicodedata
 
 from .contracts import allow, refuse
@@ -13,6 +14,30 @@ def collision(windows, start, stop):
             current_loans[window['request']] = window
     clashes = [window for window in current_loans.values() if window['opens'] < stop and start < window['closes']]
     return min(clashes, key=lambda hold: (hold['closes'],hold['request']), default=None)
+
+
+def remeasurement(status):
+    """Latest gauge reading on the live signal, when it records a usable height.
+
+    The live fold already drops readings observed after the request moment, so
+    anything reachable here belongs to the evidence cutoff of the lookup.
+    """
+    if status is None:
+        return None
+    reading = status.reading
+    if not reading:
+        return None
+    measured = reading.get('height_mm')
+    if type(measured) not in (int, float) or not isfinite(measured):
+        return None
+    return reading
+
+
+def gauge_evidence(reading):
+    """Reproducible measurement basis carried on the receipt."""
+    return {'measured_height_mm': float(reading['height_mm']),
+            'reading_observed_at': reading['observed_at'],
+            'reading_schema': reading.get('schema')}
 
 
 def evaluate(hits, requirements, frame, states, intent):
@@ -31,11 +56,17 @@ def evaluate(hits, requirements, frame, states, intent):
         if properties['orientation'] != requirements.orientation or properties['series'] != requirements.series:
             denied.append(refuse(hit, 'FACE_ORIENTATION_MISMATCH'))
             continue
-        deviation = abs(Decimal(str(properties['height_mm'])) - gravity)
-        if deviation > slack or properties['edition_year'] > requirements.before_year:
-            denied.append(refuse(hit, 'HEAD_HEIGHT_OR_EDITION_MISMATCH', delta_mm=str(deviation)))
-            continue
         status = states.get(row['key'])
+        reading = remeasurement(status)
+        gauge = {}
+        if reading is None:
+            deviation = abs(Decimal(str(properties['height_mm'])) - gravity)
+        else:
+            deviation = abs(Decimal(str(reading['height_mm'])) - gravity)
+            gauge = gauge_evidence(reading)
+        if deviation > slack or properties['edition_year'] > requirements.before_year:
+            denied.append(refuse(hit, 'HEAD_HEIGHT_OR_EDITION_MISMATCH', delta_mm=str(deviation), **gauge))
+            continue
         conflict = collision(status.reservations if status else (), requirements.opens, requirements.closes)
         if conflict is not None:
             denied.append(refuse(hit, 'DRAWER_RESERVED', frees_at=conflict['closes']))
@@ -44,16 +75,16 @@ def evaluate(hits, requirements, frame, states, intent):
             denied.append(refuse(hit, 'LOAN_OUTSIDE_CATALOG_WINDOW'))
             continue
         approved.append(allow(hit, 'DRAWER_MATCH', -float(deviation), sign=raw_face, drawer=properties['drawer'],
-                              height_delta_mm=str(deviation), edition=properties['edition_year']))
+                              height_delta_mm=str(deviation), edition=properties['edition_year'], **gauge))
     return sorted(approved, key=lambda entry: (-entry.value, -entry.details['edition'], entry.details['drawer'])) + denied
 
 
 
-def engraved_head(hit, requirements, frame):
+def engraved_head(entry, requirements, frame):
     """A mirrored face is measured with the same press datum."""
-    listing = hit.row
+    listing = entry.hit.row
     row = listing['fields']
-    value = abs(row['height_mm']-requirements.height_mm)
+    value = float(Decimal(entry.details['height_delta_mm']))
     return {
         'remaining_height_tolerance_mm': round(requirements.height_slack-value, 6),
         'published_height_mm': row['height_mm'],
